@@ -596,5 +596,149 @@
       });
     })();
   </script>
+<!-- ===== HOLIDAY GREETINGS: wishes clients a happy holiday (works offline) ===== -->
+<style>
+#dzHol{position:fixed;inset:0;z-index:3900;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.62);backdrop-filter:blur(4px)}
+#dzHol.show{display:flex;animation:dzHolFade .35s ease}
+.dzHol-card{position:relative;overflow:hidden;width:min(420px,100%);text-align:center;background:var(--card);color:var(--text,#f4f4f6);border:1px solid var(--border-strong,rgba(255,255,255,.17));border-radius:22px;padding:34px 26px 24px;box-shadow:0 24px 70px rgba(0,0,0,.55);animation:dzHolPop .45s cubic-bezier(.2,1.3,.4,1)}
+.dzHol-card::before{content:"";position:absolute;inset:0 0 auto 0;height:5px;background:linear-gradient(90deg,var(--accent),#ff8a5c,var(--accent))}
+.dzHol-emoji{font-size:64px;line-height:1.1;margin-bottom:6px;animation:dzHolBounce 1.6s ease-in-out infinite}
+.dzHol-title{font-size:24px;font-weight:700;line-height:1.25;margin:0 0 4px;color:var(--accent)}
+.dzHol-to{font-size:15px;font-weight:600;margin:0 0 10px}
+.dzHol-msg{font-size:15px;color:var(--muted,#a4a4af);margin:0 0 18px;white-space:pre-line}
+.dzHol-sign{font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted,#a4a4af);margin-bottom:16px}
+.dzHol-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.dzHol-btns a,.dzHol-btns button{font:600 14px 'Poppins',system-ui,sans-serif;border-radius:999px;padding:10px 18px;border:1px solid var(--border-strong,rgba(255,255,255,.17));cursor:pointer;text-decoration:none;background:transparent;color:var(--text,#f4f4f6)}
+.dzHol-btns .dzHol-primary{background:linear-gradient(135deg,var(--accent),var(--accent));color:#14040a;border-color:transparent}
+.dzHol-conf{position:absolute;top:-14px;width:9px;height:14px;border-radius:2px;opacity:.9;animation:dzHolFall linear forwards;pointer-events:none}
+@keyframes dzHolFade{from{opacity:0}to{opacity:1}}
+@keyframes dzHolPop{from{transform:scale(.8) translateY(20px);opacity:0}to{transform:none;opacity:1}}
+@keyframes dzHolBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes dzHolFall{to{transform:translateY(560px) rotate(540deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){.dzHol-emoji,.dzHol-conf,.dzHol-card,#dzHol.show{animation:none}.dzHol-conf{display:none}}
+
+</style>
+<div id="dzHol" role="dialog" aria-modal="true" aria-labelledby="dzHolTitle"></div>
+<script>
+(function(){
+'use strict';
+/* ---- Business details (edit here) ---- */
+var WHATSAPP='254742438180';
+var SIGN='Distortion Entertainment';
+
+/* ---- Date helpers (all dates at noon so time zones never shift the day) ---- */
+function at(y,m,d){return new Date(y,m,d,12,0,0);}
+function shift(d,n){return at(d.getFullYear(),d.getMonth(),d.getDate()+n);}
+function same(a,b){return a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();}
+function nth(y,m,wd,n){var f=at(y,m,1);return at(y,m,1+((wd-f.getDay()+7)%7)+(n-1)*7);}
+function easter(y){var a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;return at(y,mo-1,da);}
+/* Is date d the given month/day in another calendar (islamic, hebrew, chinese)? Uses the phone's built-in calendars, so no internet needed */
+function cal(d,c,m,day){try{var mm,dd;new Intl.DateTimeFormat('en-u-ca-'+c+'-nu-latn',{month:'numeric',day:'numeric'}).formatToParts(d).forEach(function(p){if(p.type==='month')mm=p.value;if(p.type==='day')dd=p.value;});return (typeof m==='string'?String(mm).toLowerCase().indexOf(m)===0:mm===String(m))&&dd===String(day);}catch(e){return false;}}
+function fixed(m,day){return function(d){return d.getMonth()===m-1&&d.getDate()===day;};}
+/* Diwali has no built-in calendar: dates [month(0-11), day] by year. Add more years as needed */
+var DIWALI={2026:[10,8],2027:[9,29],2028:[9,17],2029:[10,5],2030:[9,26]};
+
+/* ---- The holiday list. test(d) says if date d is that holiday. span:2 also covers the next day (moon-sighting can shift Islamic dates by a day) ---- */
+var H=[
+ {id:'newyear',t:'Happy New Year! 🎆',e:'🎆',test:fixed(1,1),m:"A brand new year, new ideas and bigger dreams. Thank you for being part of our story. Here's to making ordinary extra ordinary in the year ahead!"},
+ {id:'valentine',t:"Happy Valentine's Day! ❤️",e:'❤️',test:fixed(2,14),m:"Sending love and warm wishes your way today. Thank you for trusting us with your vision."},
+ {id:'women',t:"Happy International Women's Day! 💜",e:'💜',test:fixed(3,8),m:"Celebrating every woman who creates, leads and inspires. Happy Women's Day from all of us!"},
+ {id:'goodfriday',t:'Blessed Good Friday 🙏',e:'🙏',test:function(d){return same(d,shift(easter(d.getFullYear()),-2));},m:"Wishing you a peaceful and reflective Good Friday with your loved ones."},
+ {id:'easter',t:'Happy Easter! 🐣',e:'🐣',test:function(d){return same(d,easter(d.getFullYear()));},m:"May your Easter be filled with joy, hope and new beginnings. Have a blessed celebration!"},
+ {id:'eastermon',t:'Happy Easter Monday! 🌷',e:'🌷',test:function(d){return same(d,shift(easter(d.getFullYear()),1));},m:"Hope you're enjoying the long weekend. Rest well and recharge!"},
+ {id:'earth',t:'Happy Earth Day! 🌍',e:'🌍',test:fixed(4,22),m:"Let's keep creating a greener, brighter world together."},
+ {id:'labour',t:'Happy Labour Day! 🛠️',e:'🛠️',test:fixed(5,1),m:"To every hard worker and hustler: today is for you. Enjoy your well-earned rest!"},
+ {id:'africa',t:'Happy Africa Day! 🌍',e:'🌍',test:fixed(5,25),m:"Celebrating the creativity, talent and spirit of our continent."},
+ {id:'mothers',t:"Happy Mother's Day! 💐",e:'💐',test:function(d){return same(d,nth(d.getFullYear(),4,0,2));},m:"To all the amazing mothers, thank you for everything you do. Wishing you a day full of love and appreciation."},
+ {id:'madaraka',t:'Happy Madaraka Day! 🇰🇪',e:'🇰🇪',test:fixed(6,1),m:"Celebrating Kenya's journey to self-rule. Happy Madaraka Day from our family to yours!"},
+ {id:'fathers',t:"Happy Father's Day! 👔",e:'👔',test:function(d){return same(d,nth(d.getFullYear(),5,0,3));},m:"To all the great dads and father figures: thank you for your strength and guidance. Enjoy your day!"},
+ {id:'july4',t:'Happy 4th of July! 🎇',e:'🎇',test:fixed(7,4),m:"Warm wishes to our clients in the USA and friends celebrating today!"},
+ {id:'utamaduni',t:'Happy Utamaduni Day! 🎭',e:'🎭',test:fixed(10,10),m:"Celebrating the rich culture and heritage that make Kenya unique."},
+ {id:'mashujaa',t:'Happy Mashujaa Day! 🇰🇪',e:'🇰🇪',test:fixed(10,20),m:"Honouring the heroes and heroines who shaped our nation. Happy Mashujaa Day!"},
+ {id:'halloween',t:'Happy Halloween! 🎃',e:'🎃',test:fixed(10,31),m:"Spooky wishes from Distortion Entertainment. Stay safe and have fun tonight!"},
+ {id:'thanksgiving',t:'Happy Thanksgiving! 🦃',e:'🦃',test:function(d){return same(d,nth(d.getFullYear(),10,4,4));},m:"Grateful for you. Happy Thanksgiving to our clients and friends celebrating today!"},
+ {id:'jamhuri',t:'Happy Jamhuri Day! 🇰🇪',e:'🇰🇪',test:fixed(12,12),m:"Celebrating Kenya's independence and republic. Happy Jamhuri Day!"},
+ {id:'xmaseve',t:'Merry Christmas Eve! 🎄',e:'🎄',test:fixed(12,24),m:"The magic of Christmas is almost here. Wishing you a warm and joyful evening."},
+ {id:'xmas',t:'Merry Christmas! 🎄',e:'🎄',test:fixed(12,25),m:"Wishing you and your loved ones a joyful, peaceful and blessed Christmas. Thank you for being part of our year!"},
+ {id:'boxing',t:'Happy Boxing Day! 🎁',e:'🎁',test:fixed(12,26),m:"Hope your Christmas was wonderful. Enjoy the rest and the good company today!"},
+ {id:'nye',t:"Happy New Year's Eve! 🥂",e:'🥂',test:fixed(12,31),m:"Thank you for an amazing year. Wishing you a safe and joyful countdown to the new one!"},
+ /* Islamic holidays (computed from the Islamic calendar) */
+ {id:'ramadan',t:'Ramadan Kareem! 🌙',e:'🌙',span:2,test:function(d){return cal(d,'islamic-umalqura',9,1);},m:"Wishing you a blessed month of peace, reflection and generosity."},
+ {id:'eidfitr',t:'Eid Mubarak! 🌙✨',e:'🌙',span:2,test:function(d){return cal(d,'islamic-umalqura',10,1);},m:"Eid Mubarak! May Allah accept your fasting and prayers, and fill your day with joy and blessings."},
+ {id:'eidadha',t:'Eid al-Adha Mubarak! 🐑',e:'🕌',span:2,test:function(d){return cal(d,'islamic-umalqura',12,10);},m:"Wishing you and your family a blessed Eid al-Adha filled with peace and happiness."},
+ {id:'hijri',t:'Happy Islamic New Year! 🌙',e:'🌙',span:2,test:function(d){return cal(d,'islamic-umalqura',1,1);},m:"Wishing you a new year of peace, health and blessings."},
+ {id:'maulid',t:'Happy Maulid! 🕌',e:'🕌',span:2,test:function(d){return cal(d,'islamic-umalqura',3,12);},m:"Wishing you a blessed Maulid celebration."},
+ /* Other world celebrations */
+ {id:'cny',t:'Happy Lunar New Year! 🧧',e:'🧧',test:function(d){return cal(d,'chinese',1,1);},m:"Wishing you prosperity, health and good fortune in the new year!"},
+ {id:'diwali',t:'Happy Diwali! 🪔',e:'🪔',test:function(d){var x=DIWALI[d.getFullYear()];return !!x&&d.getMonth()===x[0]&&d.getDate()===x[1];},m:"May the festival of lights brighten your life with joy and prosperity. Happy Diwali!"},
+ {id:'hanukkah',t:'Happy Hanukkah! 🕎',e:'🕎',test:function(d){return cal(d,'hebrew','kisl',25);},m:"Wishing you a bright and joyful Festival of Lights."},
+ {id:'roshhashanah',t:'Shana Tova! 🍎',e:'🍎',test:function(d){return cal(d,'hebrew','tish',1);},m:"Wishing you a sweet and happy new year."}
+];
+
+function holidaysFor(d){return H.filter(function(h){return h.test(d)||(h.span>1&&h.test(shift(d,-1)));});}
+window.dzHolidaysFor=holidaysFor; /* handy for testing in the console */
+
+/* ---- Preview any day: add ?holiday=2026-12-25 to the address ---- */
+function today(){
+  try{var q=new URLSearchParams(location.search).get('holiday');
+    if(q&&/^\d{4}-\d{2}-\d{2}$/.test(q)){var p=q.split('-');return {d:at(+p[0],+p[1]-1,+p[2]),preview:true};}}catch(e){}
+  return {d:new Date(),preview:false};
+}
+function clientName(){try{var n=(localStorage.getItem('dz_name')||'').trim();return n?n.split(/\s+/)[0]:'';}catch(e){return '';}}
+function seen(k){try{return sessionStorage.getItem('dz_hol_seen')===k;}catch(e){return false;}}
+function mark(k){try{sessionStorage.setItem('dz_hol_seen',k);}catch(e){}}
+
+/* ---- The greeting card ---- */
+function confetti(card){
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  var cols=['#f5b81c','#d90d16','#ffffff','#25D366','#4da3ff'];
+  for(var i=0;i<28;i++){var c=document.createElement('i');c.className='dzHol-conf';
+    c.style.left=(Math.random()*100)+'%';c.style.background=cols[i%cols.length];
+    c.style.animationDuration=(2.2+Math.random()*2.2)+'s';c.style.animationDelay=(Math.random()*.9)+'s';
+    c.style.transform='rotate('+(Math.random()*360)+'deg)';card.appendChild(c);}
+}
+function show(h){
+  var box=document.getElementById('dzHol');if(!box)return;
+  var n=clientName();
+  box.innerHTML='';
+  var card=document.createElement('div');card.className='dzHol-card';
+  function el(tag,cls,txt){var x=document.createElement(tag);if(cls)x.className=cls;if(txt)x.textContent=txt;return x;}
+  card.appendChild(el('div','dzHol-emoji',h.e));
+  var t=el('h2','dzHol-title',h.t);t.id='dzHolTitle';card.appendChild(t);
+  if(n)card.appendChild(el('p','dzHol-to','Dear '+n+','));
+  card.appendChild(el('p','dzHol-msg',h.m));
+  card.appendChild(el('div','dzHol-sign','With love, '+SIGN));
+  var b=el('div','dzHol-btns');
+  var wa=el('a','',"Wish us back 💬");
+  wa.href='https://wa.me/'+WHATSAPP+'?text='+encodeURIComponent(h.t.replace(/\s*[^\w\s!'.,]+\s*$/u,'')+' to you too, Distortion Entertainment!');
+  wa.target='_blank';wa.rel='noopener noreferrer';
+  var ok=el('button','dzHol-primary','Thank you! 🎉');ok.type='button';
+  function close(){box.classList.remove('show');box.innerHTML='';document.removeEventListener('keydown',esc);}
+  function esc(e){if(e.key==='Escape')close();}
+  ok.addEventListener('click',close);
+  box.onclick=function(e){if(e.target===box)close();};
+  document.addEventListener('keydown',esc);
+  b.appendChild(wa);b.appendChild(ok);card.appendChild(b);
+  box.appendChild(card);box.classList.add('show');confetti(card);
+}
+/* A small greeting that stays on screen for the whole holiday; tap it to open the card again */
+function ribbon(h){
+  if(document.getElementById('dzHolRibbon'))return;
+  var r=document.createElement('button');r.type='button';r.id='dzHolRibbon';r.textContent=h.t;
+  r.style.cssText='position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:900;max-width:62vw;padding:9px 14px;border:0;border-radius:999px;background:#ff3366;color:#14040a;font:600 13px sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer';
+  r.addEventListener('click',function(){show(h);});
+  document.body.appendChild(r);
+}
+function run(){
+  var T=today(),list=holidaysFor(T.d);if(!list.length)return;
+  ribbon(list[0]);
+  var h=list[0],key=h.id+'-'+T.d.getFullYear();
+  if(!T.preview&&seen(key))return; /* the card pops once per visit; the ribbon stays */
+  setTimeout(function(){ if(!T.preview)mark(key); show(h); },1400);
+}
+if(document.readyState==='complete')run();else window.addEventListener('load',run);
+})();
+</script>
+
 </body>
 </html>
